@@ -1,19 +1,11 @@
-const mysql = require('mysql2');
+const { createClient } = require('@supabase/supabase-js');
 
-// ใช้ DATABASE_URL ที่ได้จากผู้ให้บริการโฮสต์ฐานข้อมูล
-const db = mysql.createConnection(process.env.DATABASE_URL || {
-    host: 'localhost',       // หรือ IP ของโฮสต์ฐานข้อมูลของคุณ
-    user: 'game_shop',            // Username ของฐานข้อมูล
-    password: '1', // Password ของฐานข้อมูล
-    database: 'trips' // ชื่อฐานข้อมูลที่สร้างตารางไว้
-});
+// แนะนำให้ดึงจาก .env หรือจะเอามาแปะตรง ๆ เลยสำหรับโปรเจกต์ทำเล่น ๆ ครับ
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://tmzdnyponwqazrjnrxtz.supabase.co';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_ejiXLS54kSJP_abY9McyCw_H98EpnAm';
 
-db.connect((err) => {
-    if (err) {
-        console.error('DB Connection Error:', err.message);
-    } else {
-        console.log('Connected to MySQL Database!');
-    }
-});
+// สร้างตัวเชื่อมต่อ (Client)
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-module.exports = db;
+// ส่งออกตัวแปร supabase ไปใช้งานที่อื่น
+module.exports = supabase;

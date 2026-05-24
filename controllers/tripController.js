@@ -1,75 +1,79 @@
-const db = require('../config/db');
+const supabase = require('../config/db');
 
-// ดึงข้อมูลทริปทั้งหมด
-exports.getAllTrips = (req, res) => {
-    const sql = 'SELECT * FROM trips';
-    db.query(sql, (err, results) => {
-        if (err) {
-            return res.status(500).json({ success: false, error: err.message });
-        }
-        res.json(results);
-    });
-};
+// 1. ดึงข้อมูลทริปทั้งหมด (GET ALL)
+exports.getAllTrips = async (req, res) => {
+    try {
+        // ใช้คำสั่งของ Supabase ดึงข้อมูลจากตาราง trips
+        const { data, error } = await supabase
+            .from('trips')
+            .select('*')
+            .order('idx', { ascending: true }); // เรียงตาม idx จากน้อยไปมาก
 
-// ดึงข้อมูลทริปตาม ID
-exports.getTripById = (req, res) => {
-    const { idx } = req.params;
-    const sql = 'SELECT * FROM trips WHERE idx = ?';
-    db.query(sql, [idx], (err, result) => {
-        if (err) {
-            return res.status(500).json({ success: false, error: err.message });
-        }
-        if (result.length === 0) {
-            return res.status(404).json({ success: false, message: 'ไม่พบข้อมูล' });
-        }
-        res.json(result);
-    });
-};
+        if (error) throw error;
 
-// 1. ฟังก์ชันสำหรับ "เพิ่ม" ข้อมูล (Create)
-exports.createTrip = (req, res) => {
-    const { idx, name, country, detail, url } = req.body;
-
-    // ตรวจสอบข้อมูลเบื้องต้นว่าส่งมาครบไหม
-    if (!idx || !name || !country) {
-        return res.status(400).json({ success: false, message: 'กรุณากรอกข้อมูล idx, name และ country ให้ครบถ้วน' });
+        res.json(data);
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
     }
-
-    const sql = 'INSERT INTO trips (idx, name, country, detail, url) VALUES (?, ?, ?, ?, ?)';
-    
-    db.query(sql, [idx, name, country, detail, url], (err, result) => {
-        if (err) {
-            // หาก idx ซ้ำ จะฟ้อง Error กลับไป
-            return res.status(500).json({ success: false, message: 'ไม่สามารถเพิ่มข้อมูลได้', error: err.message });
-        }
-        res.status(201).json({ 
-            success: true, 
-            message: 'เพิ่มข้อมูลทริปเรียบร้อยแล้ว!',
-            data: { idx, name, country, detail, url }
-        });
-    });
 };
 
-
-// 2. ฟังก์ชันสำหรับ "ลบ" ข้อมูล (Delete)
-exports.deleteTrip = (req, res) => {
-    const { idx } = req.params;
-
-    const sql = 'DELETE FROM trips WHERE idx = ?';
-
-    db.query(sql, [idx], (err, result) => {
-        if (err) {
-            return res.status(500).json({ success: false, message: 'เกิดข้อผิดพลาดในการลบข้อมูล', error: err.message });
-        }
+// 2. ดึงข้อมูลตาม Idx (GET BY ID)
+exports.getTripById = async (req, res) => {
+    try {
+        const { idx } = req.params;
         
-        // เช็กว่ามีข้อมูลถูกลบจริงไหม (ถ้าไม่มี idx นั้นในระบบ affectedRows จะเป็น 0)
-        if (result.affectedRows === 0) {
-            return res.status(404).json({ success: false, message: `ไม่พบข้อมูลทริปรหัส idx: ${idx} ในระบบ` });
+        const { data, error } = await supabase
+            .from('trips')
+            .select('*')
+            .eq('idx', idx) // คล้าย ๆ WHERE idx = ?
+            .single();      // เอามาแค่ก้อนเดียว ไม่เอามาเป็น Array
+
+        if (error) {
+            // ถ้าไม่พบข้อมูล Supabase จะส่งโค้ด PGRST116 กลับมา
+            if (error.code === 'PGRST116') {
+                return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลทริปนี้' });
+            }
+            throw error;
         }
 
-        res.json({ 
-            success: true, 
-            message: `ลบข้อมูลทริพ รหัส idx: ${idx} เรียบร้อยแล้ว` 
-        });
-    });
+        res.json(data);
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+};
+
+// 3. เพิ่มข้อมูล (POST)
+exports.createTrip = async (req, res) => {
+    try {
+        const { idx, name, country, detail, url } = req.body;
+
+        const { data, error } = await supabase
+            .from('trips')
+            .insert([{ idx, name, country, detail, url }])
+            .select();
+
+        if (error) throw error;
+
+        res.status(201).json({ success: true, message: 'เพิ่มข้อมูลสำเร็จ', data: data });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+};
+
+// 4. ลบข้อมูล (DELETE)
+exports.deleteTrip = async (req, res) => {
+    try {
+        const { idx } = req.params;
+
+        const { error } = await supabase
+            .from('trips')
+            .delete()
+            .eq('idx', idx);
+
+        if (error) throw error;
+
+        res.json({ success: true, message: `ลบข้อมูลรหัส ${idx} เรียบร้อยแล้ว` });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
 };
