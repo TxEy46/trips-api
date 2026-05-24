@@ -2,7 +2,8 @@ const express = require('express');
 const tripRoutes = require('./routes/tripRoutes');
 
 const app = express();
-const PORT = 5000;
+// เปลี่ยนจาก const PORT = 5000; เป็นแบบนี้:
+const PORT = process.env.PORT || 5000;
 
 app.use(express.json());
 
@@ -21,6 +22,8 @@ app.get('/', (req, res) => {
     });
 });
 
+
+
 app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
+    console.log(`Server is running on port ${PORT}`);
 });
