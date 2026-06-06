@@ -1,13 +1,15 @@
 const express = require('express');
+const cors = require('cors');
 const tripRoutes = require('./routes/tripRoutes');
 
 const app = express();
-// เปลี่ยนจาก const PORT = 5000; เป็นแบบนี้:
 const PORT = process.env.PORT || 5000;
+
+// เปิด CORS
+app.use(cors());
 
 app.use(express.json());
 
-// เรียกใช้งาน Routes ที่แยกไว้
 app.use('/trips', tripRoutes);
 
 app.get('/', (req, res) => {
